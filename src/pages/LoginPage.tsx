@@ -3,18 +3,23 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { toApiClientError } from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
 
-interface LocationState {
-  from?: {
-    pathname?: string;
-  };
+function getRedirectTarget(state: unknown): string {
+  if (typeof state !== 'object' || state === null) {
+    return '/dashboard';
+  }
+  const from = (state as { from?: unknown }).from;
+  if (typeof from !== 'object' || from === null) {
+    return '/dashboard';
+  }
+  const pathname = (from as { pathname?: unknown }).pathname;
+  return typeof pathname === 'string' && pathname.startsWith('/') ? pathname : '/dashboard';
 }
 
 export function LoginPage() {
   const { isAuthenticated, login, sessionExpiredMessage, clearSessionExpiredMessage } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const state = location.state as LocationState | null;
-  const redirectTarget = state?.from?.pathname || '/dashboard';
+  const redirectTarget = getRedirectTarget(location.state);
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');

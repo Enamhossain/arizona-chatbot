@@ -151,11 +151,20 @@ export function ChatMessageList({
     }
   }, []);
 
+  const lastMessage = messages[messages.length - 1];
+  const lastMessageRole = lastMessage?.role;
+
   useEffect(() => {
+    if (lastMessageRole === 'user' || isTyping) {
+      isNearBottomRef.current = true;
+      scrollToBottom('smooth');
+      return;
+    }
+
     if (isNearBottomRef.current) {
       scrollToBottom('smooth');
     }
-  }, [messages, isTyping, scrollToBottom]);
+  }, [messages, isTyping, lastMessageRole, scrollToBottom]);
 
   function handleScroll() {
     const el = containerRef.current;

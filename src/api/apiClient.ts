@@ -34,7 +34,7 @@ export function notifyUnauthorized(): void {
   }
 }
 
-function isApiErrorPayload(data: unknown): data is ApiError {
+export function isApiErrorPayload(data: unknown): data is ApiError {
   if (typeof data !== 'object' || data === null) {
     return false;
   }
@@ -68,10 +68,14 @@ export function toApiClientError(err: unknown): ApiClientError {
   }
 
   if (err instanceof Error) {
+    const friendlyMessage =
+      err.message === 'Failed to fetch'
+        ? 'Unable to reach the server. Please check your connection and try again.'
+        : err.message;
     return new ApiClientError({
       status: 0,
       error: 'Client Error',
-      message: err.message,
+      message: friendlyMessage,
       timestamp: new Date().toISOString(),
     });
   }

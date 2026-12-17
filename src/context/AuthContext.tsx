@@ -56,6 +56,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    const currentUsername = authStorage.getUsername();
+    if (currentUsername) {
+      authStorage.clearCachedMessages(currentUsername);
+    }
     authStorage.clearAuth();
     setToken(null);
     setUsername(null);

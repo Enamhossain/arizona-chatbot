@@ -43,14 +43,14 @@ describe('UI/UX enhancements', () => {
       </MemoryRouter>,
     );
 
-    const passwordInput = screen.getByLabelText('Password') as HTMLInputElement;
+    const passwordInput = screen.getByLabelText<HTMLInputElement>('Password');
     expect(passwordInput.type).toBe('password');
 
     await user.click(screen.getByRole('button', { name: 'Show password' }));
     expect(passwordInput.type).toBe('text');
 
     await user.click(screen.getByRole('button', { name: 'Fill demo credentials' }));
-    expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('candidate-demo');
+    expect(screen.getByLabelText<HTMLInputElement>('Username').value).toBe('candidate-demo');
     expect(passwordInput.value).toBe('password123');
   });
 

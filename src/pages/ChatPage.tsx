@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ApiClientError, toApiClientError } from '../api/apiClient';
+import { toApiClientError } from '../api/apiClient';
 import { chatService } from '../api/chatService';
 import { ChatInput } from '../components/ChatInput';
 import { ChatMessageList } from '../components/ChatMessageList';
@@ -10,13 +10,6 @@ import { useAuth } from '../context/AuthContext';
 import type { Message } from '../types/api';
 import { authStorage } from '../utils/authStorage';
 
-interface ChatLocationState {
-  starterPrompt?: string;
-}
-
-const MAX_AUTO_RETRIES = 2;
-const RETRY_BASE_DELAY_MS = 450;
-
 function createLocalId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -24,29 +17,12 @@ function createLocalId(): string {
   return `msg-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-function isRetryableServerError(err: ApiClientError): boolean {
-  return err.status >= 500 || err.status === 0;
-}
-
-function waitWithSignal(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal.aborted) {
-      reject(new DOMException('Aborted', 'AbortError'));
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      signal.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-
-    function onAbort() {
-      window.clearTimeout(timer);
-      reject(new DOMException('Aborted', 'AbortError'));
-    }
-
-    signal.addEventListener('abort', onAbort, { once: true });
-  });
+function getStarterPrompt(state: unknown): string {
+  if (typeof state !== 'object' || state === null) {
+    return '';
+  }
+  const starterPrompt = (state as { starterPrompt?: unknown }).starterPrompt;
+  return typeof starterPrompt === 'string' ? starterPrompt : '';
 }
 
 export function ChatPage() {
@@ -62,16 +38,12 @@ export function ChatPage() {
 
   const [isSending, setIsSending] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
-  const [retryAttempt, setRetryAttempt] = useState(0);
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [failedMessage, setFailedMessage] = useState<string | null>(null);
   const [useStreaming, setUseStreaming] = useState(true);
   const [focusTrigger, setFocusTrigger] = useState(0);
-  const [initialPrompt] = useState<string>(() => {
-    const state = location.state as ChatLocationState | null;
-    return state?.starterPrompt ?? '';
-  });
+  const [initialPrompt] = useState<string>(() => getStarterPrompt(location.state));
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const messagesRef = useRef<Message[]>(messages);
@@ -81,8 +53,7 @@ export function ChatPage() {
   }, [messages]);
 
   useEffect(() => {
-    const state = location.state as ChatLocationState | null;
-    if (state?.starterPrompt) {
+    if (getStarterPrompt(location.state)) {
       navigate(location.pathname, { replace: true, state: null });
     }
   }, [location.pathname, location.state, navigate]);
@@ -142,7 +113,6 @@ export function ChatPage() {
   async function sendChatMessage(text: string, isRetry: boolean) {
     setSendError(null);
     setFailedMessage(null);
-    setRetryAttempt(0);
     setIsSending(true);
     setIsTyping(true);
 
@@ -153,107 +123,91 @@ export function ChatPage() {
         content: text,
         timestamp: new Date().toISOString(),
       };
-      setMessages((prev) => {
-        const next = [...prev, userMessage];
-        persistMessages(next);
-        return next;
-      });
+      setMessages((prev) => [...prev, userMessage]);
     }
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    try {
-      for (let attempt = 0; attempt <= MAX_AUTO_RETRIES; attempt += 1) {
-        if (attempt > 0) {
-          setRetryAttempt(attempt);
-          setIsTyping(true);
-          await waitWithSignal(RETRY_BASE_DELAY_MS * attempt, controller.signal);
-        }
+    if (useStreaming) {
+      const streamingBotId = createLocalId();
+      let hasStartedBotBubble = false;
+      let completedViaDone = false;
 
-        if (useStreaming) {
-          const streamingBotId = createLocalId();
-          let hasStartedBotBubble = false;
-
-          try {
-            await chatService.streamMessage(text, {
-              signal: controller.signal,
-              onToken: (token) => {
-                if (!hasStartedBotBubble) {
-                  hasStartedBotBubble = true;
-                  setIsTyping(false);
-                  setStreamingMessageId(streamingBotId);
-                  const initialBotMsg: Message = {
-                    id: streamingBotId,
-                    role: 'bot',
-                    content: token,
-                    timestamp: new Date().toISOString(),
-                  };
-                  setMessages((prev) => [...prev, initialBotMsg]);
-                } else {
-                  setMessages((prev) =>
-                    prev.map((msg) =>
-                      msg.id === streamingBotId ? { ...msg, content: msg.content + token } : msg,
-                    ),
-                  );
-                }
-              },
-              onDone: (serverId) => {
-                setStreamingMessageId(null);
-                setMessages((prev) => {
-                  const updated = prev.map((msg) =>
-                    msg.id === streamingBotId ? { ...msg, id: serverId } : msg,
-                  );
-                  persistMessages(updated);
-                  return updated;
-                });
-              },
-            });
-            return;
-          } catch (err) {
-            if (controller.signal.aborted) {
-              persistMessages(messagesRef.current);
-              return;
+      try {
+        await chatService.streamMessage(text, {
+          signal: controller.signal,
+          onToken: (token) => {
+            if (!hasStartedBotBubble) {
+              hasStartedBotBubble = true;
+              setIsTyping(false);
+              setStreamingMessageId(streamingBotId);
+              const initialBotMsg: Message = {
+                id: streamingBotId,
+                role: 'bot',
+                content: token,
+                timestamp: new Date().toISOString(),
+              };
+              setMessages((prev) => [...prev, initialBotMsg]);
+            } else {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === streamingBotId ? { ...msg, content: msg.content + token } : msg,
+                ),
+              );
             }
-
-            if (hasStartedBotBubble) {
-              setStreamingMessageId(null);
-              setMessages((prev) => prev.filter((msg) => msg.id !== streamingBotId));
-            }
-
-            const apiError = toApiClientError(err);
-            if (attempt < MAX_AUTO_RETRIES && isRetryableServerError(apiError)) {
-              continue;
-            }
-            throw apiError;
-          }
-        } else {
-          try {
-            const response = await chatService.sendMessage(text, controller.signal);
-            const botMessage: Message = {
-              id: createLocalId(),
-              role: 'bot',
-              content: response.reply,
-              timestamp: new Date().toISOString(),
-            };
+          },
+          onDone: (serverId) => {
+            completedViaDone = true;
+            setStreamingMessageId(null);
             setMessages((prev) => {
-              const updated = [...prev, botMessage];
+              const updated = prev.map((msg) =>
+                msg.id === streamingBotId ? { ...msg, id: serverId } : msg,
+              );
               persistMessages(updated);
               return updated;
             });
-            return;
-          } catch (err) {
-            if (controller.signal.aborted) {
-              return;
-            }
-            const apiError = toApiClientError(err);
-            if (attempt < MAX_AUTO_RETRIES && isRetryableServerError(apiError)) {
-              continue;
-            }
-            throw apiError;
-          }
+          },
+        });
+
+        if (!completedViaDone && hasStartedBotBubble) {
+          persistMessages(messagesRef.current);
         }
+      } catch (err) {
+        if (controller.signal.aborted) {
+          if (hasStartedBotBubble) {
+            persistMessages(messagesRef.current);
+          }
+          return;
+        }
+        if (hasStartedBotBubble) {
+          setMessages((prev) => prev.filter((msg) => msg.id !== streamingBotId));
+        }
+        setSendError(toApiClientError(err).message);
+        setFailedMessage(text);
+      } finally {
+        abortControllerRef.current = null;
+        setStreamingMessageId(null);
+        setIsTyping(false);
+        setIsSending(false);
+        setFocusTrigger((count) => count + 1);
       }
+      return;
+    }
+
+    try {
+      const response = await chatService.sendMessage(text, controller.signal);
+      const botMessage: Message = {
+        id: createLocalId(),
+        role: 'bot',
+        content: response.reply,
+        timestamp: new Date().toISOString(),
+      };
+      setMessages((prev) => {
+        const updated = [...prev, botMessage];
+        persistMessages(updated);
+        return updated;
+      });
     } catch (err) {
       if (controller.signal.aborted) {
         return;
@@ -262,8 +216,6 @@ export function ChatPage() {
       setFailedMessage(text);
     } finally {
       abortControllerRef.current = null;
-      setStreamingMessageId(null);
-      setRetryAttempt(0);
       setIsTyping(false);
       setIsSending(false);
       setFocusTrigger((count) => count + 1);
@@ -285,14 +237,11 @@ export function ChatPage() {
     abortControllerRef.current?.abort();
   }
 
-  const statusText =
-    retryAttempt > 0
-      ? `Reconnecting (retry ${retryAttempt}/${MAX_AUTO_RETRIES})...`
-      : isTyping
-        ? 'Aria is thinking...'
-        : streamingMessageId
-          ? 'Streaming live response...'
-          : `${messages.length} ${messages.length === 1 ? 'message' : 'messages'} in session`;
+  const statusText = isTyping
+    ? 'Aria is thinking...'
+    : streamingMessageId
+      ? 'Streaming live response...'
+      : `${messages.length} ${messages.length === 1 ? 'message' : 'messages'} in session`;
 
   return (
     <main className="page container chat-page">
@@ -370,6 +319,17 @@ export function ChatPage() {
             disabled={isSending}
             onSelectPrompt={handleSend}
           />
+        )}
+
+        {historyError && messages.length > 0 && !sendError && (
+          <div className="chat-send-error">
+            <ErrorState
+              title="Could not sync latest messages"
+              message={historyError}
+              onRetry={() => void loadHistory()}
+              onDismiss={() => setHistoryError(null)}
+            />
+          </div>
         )}
 
         {sendError && (

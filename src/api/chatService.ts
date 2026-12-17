@@ -7,12 +7,30 @@ import type {
   StreamTokenPayload,
 } from '../types/api';
 import { authStorage } from '../utils/authStorage';
-import { API_BASE_URL, ApiClientError, apiClient, notifyUnauthorized } from './apiClient';
+import {
+  API_BASE_URL,
+  ApiClientError,
+  apiClient,
+  isApiErrorPayload,
+  notifyUnauthorized,
+} from './apiClient';
 
 export interface StreamHandlers {
   onToken: (token: string) => void;
   onDone?: (messageId: string) => void;
   signal?: AbortSignal;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isStreamTokenPayload(value: unknown): value is StreamTokenPayload {
+  return isRecord(value) && typeof value.token === 'string';
+}
+
+function isStreamDonePayload(value: unknown): value is StreamDonePayload {
+  return isRecord(value) && typeof value.id === 'string';
 }
 
 function parseSseBlock(block: string, handlers: StreamHandlers): void {
@@ -35,30 +53,41 @@ function parseSseBlock(block: string, handlers: StreamHandlers): void {
   const rawData = dataLines.join('\n');
 
   if (eventName === 'token') {
-    const parsed = JSON.parse(rawData) as StreamTokenPayload;
-    handlers.onToken(parsed.token);
+    const parsed: unknown = JSON.parse(rawData);
+    if (isStreamTokenPayload(parsed)) {
+      handlers.onToken(parsed.token);
+    }
   } else if (eventName === 'done') {
-    const parsed = JSON.parse(rawData) as StreamDonePayload;
-    handlers.onDone?.(parsed.id);
+    const parsed: unknown = JSON.parse(rawData);
+    if (isStreamDonePayload(parsed)) {
+      handlers.onDone?.(parsed.id);
+    }
   } else if (eventName === 'error') {
     let message = 'Streaming request failed. Please retry.';
     let status = 500;
     try {
-      const parsed = JSON.parse(rawData) as Partial<ApiError>;
-      if (typeof parsed.message === 'string' && parsed.message) {
-        message = parsed.message;
-      }
-      if (typeof parsed.status === 'number') {
-        status = parsed.status;
+      const parsed: unknown = JSON.parse(rawData);
+      if (isRecord(parsed)) {
+        if (typeof parsed.message === 'string' && parsed.message) {
+          message = parsed.message;
+        }
+        if (typeof parsed.status === 'number') {
+          status = parsed.status;
+        }
       }
     } catch {
       if (rawData) {
         message = rawData;
       }
     }
+
+    if (status === 401) {
+      notifyUnauthorized();
+    }
+
     throw new ApiClientError({
       status,
-      error: 'Stream Error',
+      error: status === 401 ? 'Unauthorized' : 'Stream Error',
       message,
       timestamp: new Date().toISOString(),
     });
@@ -96,7 +125,15 @@ export const chatService = {
     if (!response.ok) {
       let errorPayload: ApiError;
       try {
-        errorPayload = (await response.json()) as ApiError;
+        const rawError: unknown = await response.json();
+        errorPayload = isApiErrorPayload(rawError)
+          ? rawError
+          : {
+              status: response.status,
+              error: response.statusText || `HTTP ${response.status}`,
+              message: 'Request failed. Please try again.',
+              timestamp: new Date().toISOString(),
+            };
       } catch {
         errorPayload = {
           status: response.status,

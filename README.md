@@ -42,7 +42,7 @@ Install the dependencies:
 npm install
 ```
 
-Create a `.env` file if you don't already have one:
+Create a `.env` file (or copy `.env.example` to `.env`) if you don't already have one:
 
 ```env
 VITE_API_BASE_URL=https://mock-api-production-3d66e068.up.railway.app
@@ -92,6 +92,7 @@ src/
     ProtectedRoute.tsx  # Redirects signed-out users to /login
   context/
     AuthContext.tsx     # Auth state and the session-expired notice
+    ThemeContext.tsx    # Light/dark theme state persisted in localStorage
   pages/
     ChatPage.tsx
     DashboardPage.tsx
@@ -102,12 +103,14 @@ src/
   types/
     api.ts              # API request and response types
   utils/
-    authStorage.ts      # Saves the token, username and chat cache
+    authStorage.ts      # Saves the token, username and validated chat cache
   test/
     apiClient.test.ts
     ChatInput.test.tsx
+    ChatPage.test.tsx
     ProtectedRoute.test.tsx
     setup.ts
+    uiExperience.test.tsx
 ```
 
 ## Deployment
@@ -130,4 +133,4 @@ Any of these free hosts will work:
 
 **Chat as a full page.** Chat has its own route, linked from the navbar and dashboard, which gives it the full screen height on phones and desktops. It could later become a floating drawer by reusing `ChatMessageList` and `ChatInput`.
 
-**Testing.** Unit tests cover the Axios interceptors, the route guard and the chat input's validation and keyboard behaviour. Streaming and full page flows were checked by hand, and there are no automated end-to-end tests.
+**Testing.** Unit tests cover the Axios interceptors, the route guard and 401 session-expiry redirect, the chat input's validation and keyboard behaviour, chat retry/error recovery without duplicate messages, and UI/UX controls (theme toggle, password visibility, starter prompts, and formatted messages). Full live API flows against the deployed Railway mock server are verified manually.
