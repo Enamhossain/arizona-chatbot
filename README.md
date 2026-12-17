@@ -1,60 +1,108 @@
-# Aria Chat — Chatbot App with API Integration
+# Aria Chat
 
-A React + TypeScript + Vite frontend integrated with the deployed Chat Mock API (`https://mock-api-production-3d66e068.up.railway.app`).
+A chatbot app built with React, TypeScript and Vite. It talks to the deployed Chat Mock API at `https://mock-api-production-3d66e068.up.railway.app`.
 
-## Features Implemented
+## What it does
 
-- **Public Home Page (`/`)**: Fetches `GET /api/public/home` without authentication and renders the hero title/tagline, platform stats, feature cards, and announcements with skeleton loading and an error Retry state.
-- **Login (`/login`)**: Authenticates via `POST /api/auth/login` (`candidate-<yourname>` / `password123`), stores the token in `localStorage`, and shows session-expiry notices when redirected after a `401`.
-- **Protected Dashboard (`/dashboard`)**: Fetches `GET /api/dashboard` with Bearer auth, displays user details, stats, and recent activity, with loading and error Retry states.
-- **Protected Chat (`/chat`)**:
-  - Loads conversation history from `GET /api/messages` and caches per user in `localStorage` for instant refresh hydration.
-  - Supports **live word-by-word SSE streaming** (`POST /api/chat/stream` via `fetch()` + `ReadableStream` reader) as well as **standard replies** (`POST /api/chat`) via a header toggle.
-  - Shows an animated typing indicator while waiting for the reply and auto-scrolls to the newest message.
-  - Handles simulated `500` errors (~20% of chat requests) with a **Retry message** button that resends without duplicating the user bubble.
-  - Handles the **5th chat request `401`** (and any other `401` on protected endpoints) via a central Axios interceptor and `fetch` unauthorized handler, clearing the token and redirecting to `/login`.
-  - Accessible form controls (`<label>`, `Enter` to send, `Shift+Enter` for newline, disabled button while sending or empty, focus management).
-- **Responsive Layout**: Pure CSS using Flexbox and CSS Grid for mobile and desktop without external UI libraries.
+### Home (`/`)
 
-## Tech Stack & Why Each Library Is Used
+The public landing page. It loads its content from `GET /api/public/home` without signing in: the headline and tagline, platform stats, feature cards and announcements. You'll see loading skeletons while it fetches, and a Retry button if the request fails.
 
-- `react` / `react-dom`: UI components and state management.
-- `react-router-dom`: Client-side routing (`/` public; `/dashboard` and `/chat` guarded via `ProtectedRoute`).
-- `axios`: HTTP client with request/response interceptors for attaching `Authorization: Bearer <token>` and handling `401` redirects centrally.
-- `typescript`: Strict type safety (`no any`, interfaces for all API payloads in `src/types/api.ts`).
-- `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`, `jsdom` (dev only): Unit tests for interceptors, route protection, and chat input behavior.
+### Login (`/login`)
 
-## Folder Structure
+Sign in with `candidate-<yourname>` and the password `password123`. The app calls `POST /api/auth/login` and saves the token in `localStorage`. If your session expires and you're sent back here, a notice tells you why.
+
+### Dashboard (`/dashboard`)
+
+Requires login. It shows your details, stats and recent activity from `GET /api/dashboard`, with its own loading and retry states.
+
+### Chat (`/chat`)
+
+Also requires login.
+
+- Past messages load from `GET /api/messages`. They're cached per user in `localStorage`, so they appear right away after a refresh.
+- A toggle in the header switches between two reply modes. Streaming shows the answer word by word (`POST /api/chat/stream`, read with `fetch()` and a `ReadableStream`). Standard mode returns the whole reply at once (`POST /api/chat`).
+- A typing indicator shows while you wait, and the list scrolls to the newest message.
+- `Enter` sends and `Shift+Enter` adds a new line. The Send button is disabled while a message is empty or sending. Form controls are labelled and focus is managed.
+
+The layout works on both mobile and desktop. It's plain CSS with Flexbox and Grid, with no UI library.
+
+## Handling errors
+
+The mock API fails on purpose, so the app is built to cope with it:
+
+- About 20% of chat requests return a `500`. A **Retry message** button resends the message without adding a second copy of your bubble.
+- The 5th chat request returns a `401`. This, like any other `401` on a protected endpoint, clears the token and sends you to `/login`. An Axios interceptor handles normal requests, and a matching handler covers the streaming `fetch()` call.
+
+## Getting started
+
+Install the dependencies:
+
+```bash
+npm install
+```
+
+Create a `.env` file if you don't already have one:
+
+```env
+VITE_API_BASE_URL=https://mock-api-production-3d66e068.up.railway.app
+```
+
+Start the dev server:
+
+```bash
+npm run dev
+```
+
+To run the tests, linter and production build:
+
+```bash
+npm test
+npm run lint
+npm run build
+```
+
+## Libraries used
+
+| Library | Why it's here |
+|---|---|
+| `react`, `react-dom` | UI and state |
+| `react-router-dom` | Routing. `ProtectedRoute` guards `/dashboard` and `/chat` |
+| `axios` | Adds the `Authorization: Bearer <token>` header and handles `401`s in one place |
+| `typescript` | Type safety, with no `any`. API types live in `src/types/api.ts` |
+| `vitest`, Testing Library, `jsdom` | Unit tests (development only) |
+
+## Project structure
 
 ```text
 src/
   api/
-    apiClient.ts        # Axios instance, Bearer interceptor, 401 & ApiError normalization
-    authService.ts      # POST /api/auth/login
-    chatService.ts      # GET /api/messages, POST /api/chat, POST /api/chat/stream (SSE)
-    dashboardService.ts # GET /api/dashboard
-    publicService.ts    # GET /api/public/home
+    apiClient.ts        # Axios instance, auth header, 401 and error handling
+    authService.ts      # Login
+    chatService.ts      # History, standard replies and streaming
+    dashboardService.ts # Dashboard data
+    publicService.ts    # Home page data
   components/
-    ChatInput.tsx       # Accessible message input & send button
-    ChatMessageList.tsx # Message bubbles, empty state, typing indicator, auto-scroll
-    ErrorState.tsx      # Reusable error banner with Retry action
-    FeatureIcon.tsx     # Inline SVG icons for features and activity types
-    LoadingSkeleton.tsx # Loading skeletons for ~0.5s API responses
-    Navbar.tsx          # Responsive navigation and logout action
-    ProtectedRoute.tsx  # Auth guard redirecting to /login
+    ChatInput.tsx       # Message box and Send button
+    ChatMessageList.tsx # Bubbles, empty state, typing indicator, auto-scroll
+    ErrorState.tsx      # Error banner with Retry
+    FeatureIcon.tsx     # Inline SVG icons
+    LoadingSkeleton.tsx # Loading placeholders
+    Navbar.tsx          # Navigation and logout
+    ProtectedRoute.tsx  # Redirects signed-out users to /login
   context/
-    AuthContext.tsx     # Token/username state, login, logout, session-expired banner
+    AuthContext.tsx     # Auth state and the session-expired notice
   pages/
-    ChatPage.tsx        # Protected chat screen with streaming + retry
-    DashboardPage.tsx   # Protected user dashboard
-    HomePage.tsx        # Public landing page
-    LoginPage.tsx       # Login form
+    ChatPage.tsx
+    DashboardPage.tsx
+    HomePage.tsx
+    LoginPage.tsx
   styles/
-    global.css          # Theme tokens, Flexbox/Grid layout, responsive rules
+    global.css          # Theme, layout and responsive rules
   types/
-    api.ts              # TypeScript interfaces matching the backend contract
+    api.ts              # API request and response types
   utils/
-    authStorage.ts      # localStorage persistence for token, username, and cached chat
+    authStorage.ts      # Saves the token, username and chat cache
   test/
     apiClient.test.ts
     ChatInput.test.tsx
@@ -62,41 +110,24 @@ src/
     setup.ts
 ```
 
-## Getting Started
+## Deployment
 
-1. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-2. **Configure environment** (create `.env` if not present):
-   ```env
-   VITE_API_BASE_URL=https://mock-api-production-3d66e068.up.railway.app
-   ```
-3. **Run locally**:
-   ```bash
-   npm run dev
-   ```
-4. **Run tests, lint, and production build**:
-   ```bash
-   npm test
-   npm run lint
-   npm run build
-   ```
+Set `VITE_API_BASE_URL` in your host's environment settings, using the same value as above. `npm run build` puts the site in `dist/`.
 
-## Deployment & Free Hosting Options
+The repo includes `vercel.json` and `public/_redirects`, so refreshing `/login`, `/dashboard` or `/chat` doesn't give a "not found" page.
 
-`vercel.json` and `public/_redirects` are included so client-side routes (`/login`, `/dashboard`, `/chat`) fall back to `index.html` on page refresh. Make sure `VITE_API_BASE_URL=https://mock-api-production-3d66e068.up.railway.app` is set in your hosting provider's environment settings.
+Any of these free hosts will work:
 
-Free static hosting options that work with this Vite app (`npm run build` → `dist/`):
+- **Vercel:** import the GitHub repo, choose the `Vite` preset and use `dist` as the output folder.
+- **Netlify:** connect the repo, set the build command to `npm run build` and publish `dist`.
+- **Cloudflare Pages:** connect the repo, set the build command to `npm run build` and the output folder to `dist`.
+- **Firebase Hosting:** run `firebase init hosting`, choose `dist`, enable the single-page app rewrite, then run `firebase deploy`.
+- **GitHub Pages:** set Vite's `base` to your repo path (for example `/arizona-chatbot/`) and deploy `dist/` with GitHub Actions or `gh-pages`. Deep links also need `HashRouter` or a `404.html` fallback.
 
-1. **Vercel** — Import the GitHub repo, framework preset `Vite`, output `dist` (`vercel.json` handles SPA rewrites).
-2. **Netlify** — Connect the repo, build command `npm run build`, publish directory `dist` (`public/_redirects` handles SPA rewrites).
-3. **Cloudflare Pages** — Connect the repo, build command `npm run build`, output directory `dist` (`public/_redirects` handles SPA rewrites).
-4. **Firebase Hosting** — Run `firebase init hosting`, set public directory to `dist`, and choose single-page app rewrite (`index.html`), then `firebase deploy`.
-5. **GitHub Pages** — Build with a matching Vite `base` (e.g., `/arizona-chatbot/`) and deploy `dist/` via GitHub Actions or `gh-pages` (use `HashRouter` or a `404.html` fallback for deep links).
+## Trade-offs and limitations
 
-## Trade-offs & Honest Notes
+**Token storage.** The token is kept in `localStorage` so you stay signed in after a refresh. It's simple, but any injected script could read it. For an app with sensitive data, `HttpOnly` cookies would be safer.
 
-- **Token storage in `localStorage`**: Chosen for simplicity so auth survives page refreshes on a pure client-side SPA. In a production app with sensitive data, `HttpOnly` cookies would be safer against XSS.
-- **Standalone `/chat` page vs. floating widget**: Chat lives on a dedicated `/chat` route linked from both the navbar and dashboard so mobile and desktop users get full-height readability; turning `ChatMessageList` + `ChatInput` into a floating drawer widget later would require minimal refactoring.
-- **Test coverage**: Unit tests cover the Axios Bearer/401 interceptors, `ProtectedRoute` redirect logic, and `ChatInput` validation/keyboard handling. End-to-end streaming SSE and full page integration tests were verified manually rather than mocked in E2E.
+**Chat as a full page.** Chat has its own route, linked from the navbar and dashboard, which gives it the full screen height on phones and desktops. It could later become a floating drawer by reusing `ChatMessageList` and `ChatInput`.
+
+**Testing.** Unit tests cover the Axios interceptors, the route guard and the chat input's validation and keyboard behaviour. Streaming and full page flows were checked by hand, and there are no automated end-to-end tests.
