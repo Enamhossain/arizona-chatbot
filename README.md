@@ -83,9 +83,17 @@ src/
    npm run build
    ```
 
-## Deployment Notes
+## Deployment & Free Hosting Options
 
-`vercel.json` and `public/_redirects` are included so client-side routes (`/login`, `/dashboard`, `/chat`) fall back to `index.html` on page refresh when deployed to Vercel, Netlify, or Cloudflare Pages. Make sure `VITE_API_BASE_URL` is configured in your hosting provider's environment settings.
+`vercel.json` and `public/_redirects` are included so client-side routes (`/login`, `/dashboard`, `/chat`) fall back to `index.html` on page refresh. Make sure `VITE_API_BASE_URL=https://mock-api-production-3d66e068.up.railway.app` is set in your hosting provider's environment settings.
+
+Free static hosting options that work with this Vite app (`npm run build` → `dist/`):
+
+1. **Vercel** — Import the GitHub repo, framework preset `Vite`, output `dist` (`vercel.json` handles SPA rewrites).
+2. **Netlify** — Connect the repo, build command `npm run build`, publish directory `dist` (`public/_redirects` handles SPA rewrites).
+3. **Cloudflare Pages** — Connect the repo, build command `npm run build`, output directory `dist` (`public/_redirects` handles SPA rewrites).
+4. **Firebase Hosting** — Run `firebase init hosting`, set public directory to `dist`, and choose single-page app rewrite (`index.html`), then `firebase deploy`.
+5. **GitHub Pages** — Build with a matching Vite `base` (e.g., `/arizona-chatbot/`) and deploy `dist/` via GitHub Actions or `gh-pages` (use `HashRouter` or a `404.html` fallback for deep links).
 
 ## Trade-offs & Honest Notes
 

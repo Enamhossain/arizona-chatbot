@@ -98,11 +98,7 @@ export function ChatPage() {
         content: text,
         timestamp: new Date().toISOString(),
       };
-      setMessages((prev) => {
-        const updated = [...prev, userMessage];
-        persistMessages(updated);
-        return updated;
-      });
+      setMessages((prev) => [...prev, userMessage]);
     }
 
     if (useStreaming) {
@@ -124,19 +120,13 @@ export function ChatPage() {
                 content: token,
                 timestamp: new Date().toISOString(),
               };
-              setMessages((prev) => {
-                const updated = [...prev, initialBotMsg];
-                persistMessages(updated);
-                return updated;
-              });
+              setMessages((prev) => [...prev, initialBotMsg]);
             } else {
-              setMessages((prev) => {
-                const updated = prev.map((msg) =>
+              setMessages((prev) =>
+                prev.map((msg) =>
                   msg.id === streamingBotId ? { ...msg, content: msg.content + token } : msg,
-                );
-                persistMessages(updated);
-                return updated;
-              });
+                ),
+              );
             }
           },
           onDone: (serverId) => {
