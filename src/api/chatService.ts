@@ -40,6 +40,28 @@ function parseSseBlock(block: string, handlers: StreamHandlers): void {
   } else if (eventName === 'done') {
     const parsed = JSON.parse(rawData) as StreamDonePayload;
     handlers.onDone?.(parsed.id);
+  } else if (eventName === 'error') {
+    let message = 'Streaming request failed. Please retry.';
+    let status = 500;
+    try {
+      const parsed = JSON.parse(rawData) as Partial<ApiError>;
+      if (typeof parsed.message === 'string' && parsed.message) {
+        message = parsed.message;
+      }
+      if (typeof parsed.status === 'number') {
+        status = parsed.status;
+      }
+    } catch {
+      if (rawData) {
+        message = rawData;
+      }
+    }
+    throw new ApiClientError({
+      status,
+      error: 'Stream Error',
+      message,
+      timestamp: new Date().toISOString(),
+    });
   }
 }
 
@@ -49,9 +71,9 @@ export const chatService = {
     return response.data;
   },
 
-  async sendMessage(message: string): Promise<ChatResponse> {
+  async sendMessage(message: string, signal?: AbortSignal): Promise<ChatResponse> {
     const payload: ChatRequest = { message };
-    const response = await apiClient.post<ChatResponse>('/api/chat', payload);
+    const response = await apiClient.post<ChatResponse>('/api/chat', payload, { signal });
     return response.data;
   },
 

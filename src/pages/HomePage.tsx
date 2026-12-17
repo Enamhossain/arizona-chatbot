@@ -81,25 +81,56 @@ export function HomePage() {
       {!isLoading && !error && data && (
         <div className="home-stack">
           <section className="hero-card">
-            <div className="hero-badge">AI Assistant Platform</div>
-            <h1 className="hero-title">{data.title}</h1>
-            <p className="hero-tagline">{data.tagline}</p>
+            <div className="hero-content">
+              <div className="hero-badge">
+                <span className="status-dot" aria-hidden="true" />
+                <span>AI Assistant Platform</span>
+              </div>
+              <h1 className="hero-title">{data.title}</h1>
+              <p className="hero-tagline">{data.tagline}</p>
 
-            <div className="hero-actions">
-              {isAuthenticated ? (
-                <>
-                  <Link to="/chat" className="btn btn-primary">
-                    Open Chat
-                  </Link>
-                  <Link to="/dashboard" className="btn btn-secondary">
-                    Go to Dashboard
-                  </Link>
-                </>
-              ) : (
-                <Link to="/login" className="btn btn-primary">
-                  Log in to start chatting
-                </Link>
-              )}
+              <div className="hero-actions">
+                {isAuthenticated ? (
+                  <>
+                    <Link to="/chat" className="btn btn-primary">
+                      Open Chat
+                    </Link>
+                    <Link to="/dashboard" className="btn btn-secondary">
+                      Go to Dashboard
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link to="/login" className="btn btn-primary">
+                      Log in to start chatting
+                    </Link>
+                    <a href="#features-heading" className="btn btn-secondary">
+                      Explore features
+                    </a>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="hero-preview" aria-hidden="true">
+              <div className="hero-preview-bar">
+                <span>Aria Preview</span>
+                <span className="hero-preview-dots">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+              </div>
+              <div className="preview-bubble preview-bubble-user">
+                Summarize my workspace activity and draft next steps.
+              </div>
+              <div className="preview-bubble preview-bubble-bot">
+                Here&apos;s your summary: streaming replies, private session history, and instant
+                retry recovery are all ready.
+              </div>
+              <div className="preview-bubble preview-bubble-user">
+                Awesome, let&apos;s open the live chat!
+              </div>
             </div>
           </section>
 
@@ -144,7 +175,10 @@ export function HomePage() {
               <ul className="announcements-list">
                 {data.announcements.map((item) => (
                   <li key={item.id} className="announcement-item">
-                    <span className="announcement-title">{item.title}</span>
+                    <div className="announcement-left">
+                      <span className="announcement-dot" aria-hidden="true" />
+                      <span className="announcement-title">{item.title}</span>
+                    </div>
                     <time className="announcement-date" dateTime={item.date}>
                       {formatAnnouncementDate(item.date)}
                     </time>

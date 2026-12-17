@@ -1,11 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { toApiClientError } from '../api/apiClient';
 import { dashboardService } from '../api/dashboardService';
 import { ErrorState } from '../components/ErrorState';
 import { FeatureIcon } from '../components/FeatureIcon';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import type { DashboardResponse } from '../types/api';
+
+const QUICK_STARTERS = [
+  {
+    title: 'Brainstorm ideas',
+    description: 'Ask Aria for fresh angles on a product or feature.',
+    prompt: 'Give me 3 creative ideas to improve user onboarding in a chat app.',
+  },
+  {
+    title: 'Explain a concept',
+    description: 'Break down complex engineering topics clearly.',
+    prompt: 'Explain Server-Sent Events (SSE) vs WebSockets in simple terms.',
+  },
+  {
+    title: 'Draft a quick reply',
+    description: 'Write concise, polished team or customer updates.',
+    prompt: 'Draft a concise release update announcing streaming chat support.',
+  },
+];
 
 function formatActivityDate(isoTimestamp: string): string {
   const date = new Date(isoTimestamp);
@@ -21,6 +39,7 @@ function formatActivityDate(isoTimestamp: string): string {
 }
 
 export function DashboardPage() {
+  const navigate = useNavigate();
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +83,10 @@ export function DashboardPage() {
       cancelled = true;
     };
   }, []);
+
+  function handleLaunchPrompt(prompt: string) {
+    navigate('/chat', { state: { starterPrompt: prompt } });
+  }
 
   return (
     <main className="page container">
@@ -114,33 +137,59 @@ export function DashboardPage() {
             </div>
           </section>
 
-          <section className="card" aria-labelledby="activity-heading">
-            <h2 id="activity-heading" className="section-title">
-              Recent Activity
-            </h2>
-            {data.recentActivity.length === 0 ? (
-              <p className="muted-text">No recent activity recorded yet.</p>
-            ) : (
-              <ul className="activity-list">
-                {data.recentActivity.map((activity) => (
-                  <li key={activity.id} className="activity-item">
-                    <div className="activity-left">
-                      <span className="activity-icon">
-                        <FeatureIcon name={activity.type} />
-                      </span>
-                      <div>
-                        <p className="activity-desc">{activity.description}</p>
-                        <span className="activity-type">{activity.type}</span>
+          <div className="dashboard-grid-two">
+            <section className="card" aria-labelledby="activity-heading">
+              <h2 id="activity-heading" className="section-title">
+                Recent Activity
+              </h2>
+              {data.recentActivity.length === 0 ? (
+                <p className="muted-text">No recent activity recorded yet.</p>
+              ) : (
+                <ul className="activity-list">
+                  {data.recentActivity.map((activity) => (
+                    <li key={activity.id} className="activity-item">
+                      <div className="activity-left">
+                        <span className="activity-icon">
+                          <FeatureIcon name={activity.type} />
+                        </span>
+                        <div>
+                          <p className="activity-desc">{activity.description}</p>
+                          <span className="activity-type">{activity.type}</span>
+                        </div>
                       </div>
-                    </div>
-                    <time className="activity-time" dateTime={activity.timestamp}>
-                      {formatActivityDate(activity.timestamp)}
-                    </time>
-                  </li>
+                      <time className="activity-time" dateTime={activity.timestamp}>
+                        {formatActivityDate(activity.timestamp)}
+                      </time>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="card" aria-labelledby="quick-starters-heading">
+              <h2 id="quick-starters-heading" className="section-title">
+                Quick Start Prompts
+              </h2>
+              <div className="quick-prompts-list">
+                {QUICK_STARTERS.map((starter) => (
+                  <button
+                    key={starter.title}
+                    type="button"
+                    className="quick-prompt-card"
+                    onClick={() => handleLaunchPrompt(starter.prompt)}
+                  >
+                    <span>
+                      <span className="quick-prompt-title">{starter.title}</span>
+                      <span className="quick-prompt-desc">{starter.description}</span>
+                    </span>
+                    <span className="quick-prompt-arrow" aria-hidden="true">
+                      &rarr;
+                    </span>
+                  </button>
                 ))}
-              </ul>
-            )}
-          </section>
+              </div>
+            </section>
+          </div>
         </div>
       )}
     </main>
